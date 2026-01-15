@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  # CredPal Gateway Service
+  credpal-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: credpal-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - APP_VERSION=1.0.0
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-credpal_db}
+      - DB_USER=${DB_USER:-credpal}
+      - DB_PASSWORD=${DB_PASSWORD:-credpal_secret}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - credpal-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: credpal-postgres
+    environment:
+      - POSTGRES_DB=${DB_NAME:-credpal_db}
+      - POSTGRES_USER=${DB_USER:-credpal}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-credpal_secret}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - credpal-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-credpal} -d ${DB_NAME:-credpal_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: credpal-redis
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - credpal-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  credpal-network:
+    driver: bridge
+    name: credpal-network
+
+volumes:
+  postgres_data:
+    name: credpal-postgres-data
+  redis_data:
+    name: credpal-redis-data
