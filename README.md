@@ -159,7 +159,7 @@ The GitHub Actions pipeline automatically:
 
 1. **Test** - Runs unit tests and linting
 2. **Security Scan** - Runs npm audit and Trivy
-3. **Build** - Creates Docker image
+3. **Build** - Creates Docker images
 4. **Push** - Pushes to GitHub Container Registry
 5. **Deploy Staging** - Automatic deployment
 6. **Deploy Production** - Manual approval required
